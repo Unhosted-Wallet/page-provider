@@ -1,30 +1,19 @@
 // this script is injected into webpage's context
-import { ethErrors, serializeError } from "eth-rpc-errors";
-import { EventEmitter } from "events";
 import iconb64 from "./iconb64";
-import DedupePromise from "./pageProvider/dedupePromise";
 import { switchChainNotice } from "./pageProvider/interceptors/switchChain";
 import { switchWalletNotice } from "./pageProvider/interceptors/switchWallet";
-import PushEventHandlers from "./pageProvider/pushEventHandlers";
-import ReadyPromise from "./pageProvider/readyPromise";
-import { $, domReadyCall } from "./pageProvider/utils";
-import BroadcastChannelMessage from "./utils/message/broadcastChannelMessage";
+import { log } from "./pageProvider/utils";
 import { patchProvider } from "./utils/metamask";
+import { BitcoinProvider } from "./pageProvider/providers/bitcoin/bitcoinProvider";
+import { UnhostedBitcoinWallet } from "./pageProvider/providers/bitcoin/bitcoinWalletStandard";
+import { registerWallet } from "@wallet-standard/wallet";
+import { EthereumProvider } from "./pageProvider/providers/ethereum/ethereumProvider";
 
 declare const __unhosted__channelName;
 declare const __unhosted__isDefaultWallet;
 declare const __unhosted__uuid;
 declare const __unhosted__isOpera;
 
-const log = (event, ...args) => {
-  if (process.env.NODE_ENV !== "production") {
-    console.log(
-      `%c [unhosted] (${new Date().toTimeString().substr(0, 8)}) ${event}`,
-      "font-weight: bold; background-color: #7d6ef9; color: white;",
-      ...args
-    );
-  }
-};
 
 let channelName =
   typeof __unhosted__channelName !== "undefined" ? __unhosted__channelName : "";
@@ -90,261 +79,30 @@ interface EIP6963RequestProviderEvent extends Event {
   type: "eip6963:requestProvider";
 }
 
-export class EthereumProvider extends EventEmitter {
-  chainId: string | null = null;
-  selectedAddress: string | null = null;
-  /**
-   * The network ID of the currently connected Ethereum chain.
-   * @deprecated
-   */
-  networkVersion: string | null = null;
-  isUnhosted = true;
-  isMetaMask = true;
-  _isUnhosted = true;
 
-  _isReady = false;
-  _isConnected = false;
-  _initialized = false;
-  _isUnlocked = false;
+// WBIP004 types for Bitcoin provider registration 
+// https://docs.xverse.app/sats-connect/wallet-providers
 
-  _cacheRequestsBeforeReady: any[] = [];
-  _cacheEventListenersBeforeReady: [string | symbol, () => any][] = [];
-
-  _state: StateProvider = {
-    accounts: null,
-    isConnected: false,
-    isUnlocked: false,
-    initialized: false,
-    isPermanentlyDisconnected: false,
-  };
-
-  _metamask = {
-    isUnlocked: () => {
-      return new Promise((resolve) => {
-        resolve(this._isUnlocked);
-      });
-    },
-  };
-
-  private _pushEventHandlers: PushEventHandlers;
-  private _requestPromise = new ReadyPromise(2);
-  private _dedupePromise = new DedupePromise([]);
-  private _bcm = new BroadcastChannelMessage(channelName);
-
-  constructor({ maxListeners = 100 } = {}) {
-    super();
-    this.setMaxListeners(maxListeners);
-    this.initialize();
-    this.shimLegacy();
-    this._pushEventHandlers = new PushEventHandlers(this);
-  }
-
-  initialize = async () => {
-    document.addEventListener(
-      "visibilitychange",
-      this._requestPromiseCheckVisibility
-    );
-
-    this._bcm.connect().on("message", this._handleBackgroundMessage);
-    domReadyCall(() => {
-      const origin = location.origin;
-      const icon =
-        ($('head > link[rel~="icon"]') as HTMLLinkElement)?.href ||
-        ($('head > meta[itemprop="image"]') as HTMLMetaElement)?.content;
-
-      const name =
-        document.title ||
-        ($('head > meta[name="title"]') as HTMLMetaElement)?.content ||
-        origin;
-
-      this._bcm.request({
-        method: "tabCheckin",
-        params: { icon, name, origin },
-      });
-
-      this._requestPromise.check(2);
-    });
-
-    try {
-      const { chainId, accounts, networkVersion, isUnlocked }: any =
-        await this.requestInternalMethods({
-          method: "getProviderState",
-        });
-      if (isUnlocked) {
-        this._isUnlocked = true;
-        this._state.isUnlocked = true;
-      }
-      this.chainId = chainId;
-      this.networkVersion = networkVersion;
-      this.emit("connect", { chainId });
-      this._pushEventHandlers.chainChanged({
-        chain: chainId,
-        networkVersion,
-      });
-
-      this._pushEventHandlers.accountsChanged(accounts);
-    } catch {
-      //
-    } finally {
-      this._initialized = true;
-      this._state.initialized = true;
-      this.emit("_initialized");
-    }
-  };
-
-  private _requestPromiseCheckVisibility = () => {
-    if (document.visibilityState === "visible") {
-      this._requestPromise.check(1);
-    } else {
-      this._requestPromise.uncheck(1);
-    }
-  };
-
-  private _handleBackgroundMessage = ({ event, data }) => {
-    log("[push event]", event, data);
-    if (this._pushEventHandlers[event]) {
-      return this._pushEventHandlers[event](data);
-    }
-
-    this.emit(event, data);
-  };
-
-  isConnected = () => {
-    return true;
-  };
-
-  // TODO: support multi request!
-  request = async (data) => {
-    if (!this._isReady) {
-      const promise = new Promise((resolve, reject) => {
-        this._cacheRequestsBeforeReady.push({
-          data,
-          resolve,
-          reject,
-        });
-      });
-      return promise;
-    }
-    return this._dedupePromise.call(data.method, () => this._request(data));
-  };
-
-  _request = async (data) => {
-    if (!data) {
-      throw ethErrors.rpc.invalidRequest();
-    }
-
-    this._requestPromiseCheckVisibility();
-
-    return this._requestPromise.call(() => {
-      if (data.method !== "eth_call") {
-        log("[request]", JSON.stringify(data, null, 2));
-      }
-
-      return this._bcm
-        .request(data)
-        .then((res) => {
-          if (data.method !== "eth_call") {
-            log("[request: success]", data.method, res);
-          }
-          return res;
-        })
-        .catch((err) => {
-          if (data.method !== "eth_call") {
-            log("[request: error]", data.method, serializeError(err));
-          }
-          throw serializeError(err);
-        });
-    });
-  };
-
-  requestInternalMethods = (data) => {
-    return this._dedupePromise.call(data.method, () => this._request(data));
-  };
-
-  // shim to matamask legacy api
-  sendAsync = (payload, callback) => {
-    if (Array.isArray(payload)) {
-      return Promise.all(
-        payload.map(
-          (item) =>
-            new Promise((resolve) => {
-              this.sendAsync(item, (err, res) => {
-                // ignore error
-                resolve(res);
-              });
-            })
-        )
-      ).then((result) => callback(null, result));
-    }
-    const { method, params, ...rest } = payload;
-    this.request({ method, params })
-      .then((result) => callback(null, { ...rest, method, result }))
-      .catch((error) => callback(error, { ...rest, method, error }));
-  };
-
-  send = (payload, callback?) => {
-    if (typeof payload === "string" && (!callback || Array.isArray(callback))) {
-      // send(method, params? = [])
-      return this.request({
-        method: payload,
-        params: callback,
-      }).then((result) => ({
-        id: undefined,
-        jsonrpc: "2.0",
-        result,
-      }));
-    }
-
-    if (typeof payload === "object" && typeof callback === "function") {
-      return this.sendAsync(payload, callback);
-    }
-
-    let result;
-    switch (payload.method) {
-      case "eth_accounts":
-        result = this.selectedAddress ? [this.selectedAddress] : [];
-        break;
-
-      case "eth_coinbase":
-        result = this.selectedAddress || null;
-        break;
-
-      default:
-        throw new Error("sync method doesnt support");
-    }
-
-    return {
-      id: payload.id,
-      jsonrpc: payload.jsonrpc,
-      result,
-    };
-  };
-
-  shimLegacy = () => {
-    const legacyMethods = [
-      ["enable", "eth_requestAccounts"],
-      ["net_version", "net_version"],
-    ];
-
-    for (const [_method, method] of legacyMethods) {
-      this[_method] = () => this.request({ method });
-    }
-  };
-
-  on = (event: string | symbol, handler: (...args: any[]) => void) => {
-    if (!this._isReady) {
-      this._cacheEventListenersBeforeReady.push([event, handler]);
-      return this;
-    }
-    return super.on(event, handler);
-  };
+interface BTCProviderInfo {
+  id: string;
+  name: string;
+  icon: string;
+  webUrl?: string;
+  chromeWebStoreUrl?: string;
+  methods: string[];
 }
 
 declare global {
   interface Window {
     ethereum: EthereumProvider;
     web3: any;
-    unhosted: EthereumProvider;
+    unhosted: {
+      ethereum: EthereumProvider;
+      bitcoin: BitcoinProvider;
+    };
+    BitcoinProvider: BitcoinProvider;
+    btc: BitcoinProvider;
+    btc_providers?: BTCProviderInfo[];
     unhostedWalletRouter: {
       unhostedProvider: EthereumProvider;
       lastInjectedProvider?: EthereumProvider;
@@ -356,7 +114,7 @@ declare global {
   }
 }
 
-const provider = new EthereumProvider();
+const provider = new EthereumProvider(channelName);
 patchProvider(provider);
 const unhostedProvider = new Proxy(provider, {
   deleteProperty: (target, prop) => {
@@ -370,6 +128,9 @@ const unhostedProvider = new Proxy(provider, {
     return true;
   },
 });
+const bitcoinProvider = new BitcoinProvider(channelName);
+const BITCOIN_PROVIDER_ID = 'unhosted.bitcoin';
+
 
 const requestHasOtherProvider = () => {
   return provider.requestInternalMethods({
@@ -388,13 +149,18 @@ const requestIsDefaultWallet = () => {
 const initOperaProvider = () => {
   window.ethereum = unhostedProvider;
   unhostedProvider._isReady = true;
-  window.unhosted = unhostedProvider;
+  window.unhosted = {
+    ethereum: unhostedProvider,
+    bitcoin: bitcoinProvider,
+  };
+
   patchProvider(unhostedProvider);
   unhostedProvider.on("unhosted:chainChanged", switchChainNotice);
 };
 
 const initProvider = () => {
   unhostedProvider._isReady = true;
+  bitcoinProvider._isReady = true;
   unhostedProvider.on("defaultWalletChanged", switchWalletNotice);
   patchProvider(unhostedProvider);
   if (window.ethereum) {
@@ -411,7 +177,10 @@ const initProvider = () => {
     try {
       Object.defineProperties(window, {
         unhosted: {
-          value: unhostedProvider,
+          value: {
+            ethereum: unhostedProvider,
+            bitcoin: bitcoinProvider,
+          },
           configurable: false,
           writable: false,
         },
@@ -435,7 +204,7 @@ const initProvider = () => {
             ],
             setDefaultProvider(unhostedAsDefault: boolean) {
               if (unhostedAsDefault) {
-                window.unhostedWalletRouter.currentProvider = window.unhosted;
+                window.unhostedWalletRouter.currentProvider = window.unhosted.ethereum;
               } else {
                 const nonDefaultProvider =
                   window.unhostedWalletRouter.lastInjectedProvider ??
@@ -463,11 +232,17 @@ const initProvider = () => {
       requestHasOtherProvider();
       console.error(e);
       window.ethereum = unhostedProvider;
-      window.unhosted = unhostedProvider;
+      window.unhosted = {
+        ethereum: unhostedProvider,
+        bitcoin: bitcoinProvider,
+      };
     }
   } else {
     window.ethereum = unhostedProvider;
-    window.unhosted = unhostedProvider;
+    window.unhosted = {
+      ethereum: unhostedProvider,
+      bitcoin: bitcoinProvider,
+    };
   }
 };
 
@@ -500,6 +275,69 @@ const announceEip6963Provider = (provider: EthereumProvider) => {
   );
 };
 
+const registerBitcoinWalletStandard = () => {
+  const unhostedBitcoinWalletStandard = new UnhostedBitcoinWallet(bitcoinProvider);
+  try {
+    registerWallet(unhostedBitcoinWalletStandard);
+
+    // Also push to deprecated navigator.wallets for easier testing/compatibility
+    try {
+      ((window as any).navigator.wallets ||= []).push(({ register }) =>
+        register(unhostedBitcoinWalletStandard)
+      );
+    } catch (e) {
+      console.error('Could not push to navigator.wallets', e);
+    }
+
+    log('[Wallet Standard] Bitcoin wallet registered successfully');
+  } catch (error) {
+    log('[Wallet Standard] Registration error:', error);
+  }
+};
+
+const announceBitcoinProvider = (provider: BitcoinProvider) => {
+  window.BitcoinProvider = provider;
+  window.btc = provider;
+
+  if (!window.btc_providers) window.btc_providers = [];
+
+  const existingProvider = window.btc_providers.find(p => p.id === BITCOIN_PROVIDER_ID);
+  if (existingProvider) {
+    return;
+  }
+
+  const providerInfo: BTCProviderInfo = {
+    id: BITCOIN_PROVIDER_ID,
+    name: 'Unhosted Wallet: Bitcoin',
+    icon: iconb64,
+    webUrl: 'https://unhosted.io',
+    methods: [
+      'getInfo',
+      'connect',
+      'wallet_connect',
+      'wallet_disconnect',
+      'wallet_renouncePermissions',
+      'wallet_requestPermissions',
+      'wallet_getAccount',
+      'wallet_getNetwork',
+      'getAccounts',
+      'getAddresses',
+      'signMessage',
+      'signPsbt',
+      'sendTransfer',
+      'getBalance',
+    ]
+  };
+
+  window.btc_providers.push(providerInfo);
+
+
+  registerBitcoinWalletStandard();
+};
+
+
+// ----------------------------- Announce Ethereum Provider -----------------------------
+
 window.addEventListener<any>(
   "eip6963:requestProvider",
   (event: EIP6963RequestProviderEvent) => {
@@ -508,5 +346,6 @@ window.addEventListener<any>(
 );
 
 announceEip6963Provider(unhostedProvider);
+announceBitcoinProvider(bitcoinProvider);
 
 window.dispatchEvent(new Event("ethereum#initialized"));

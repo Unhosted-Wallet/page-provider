@@ -1,4 +1,4 @@
-import { EthereumProvider } from "../index";
+import { EthereumProvider } from "./providers/ethereum/ethereumProvider";
 declare class PushEventHandlers {
     provider: EthereumProvider;
     constructor(provider: any);
