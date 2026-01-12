@@ -929,7 +929,7 @@ const announceEip6963Provider = (provider) => {
         uuid: uuid,
         name: "Unhosted Wallet",
         icon: iconb64,
-        rdns: "io.unhosted",
+        rdns: "com.unhosted.wallet",
     };
     window.dispatchEvent(new CustomEvent("eip6963:announceProvider", {
         detail: Object.freeze({ info, provider }),
