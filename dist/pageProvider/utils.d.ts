@@ -4,4 +4,5 @@ declare const $: {
     <K_1 extends keyof SVGElementTagNameMap>(selectors: K_1): SVGElementTagNameMap[K_1] | null;
     <E extends Element = Element>(selectors: string): E | null;
 };
-export { domReadyCall, $ };
+declare const log: (event: any, ...args: any[]) => void;
+export { domReadyCall, $, log };
