@@ -2,8 +2,11 @@
 import { EventEmitter } from "events";
 export interface WalletAddress {
     address: string;
-    publicKey?: string;
-    purpose?: string;
+    publicKey: string;
+    purpose: 'payment';
+    addressType: 'p2wpkh';
+    network: 'Mainnet' | 'Testnet';
+    walletType: 'software' | 'ledger';
 }
 export interface Balance {
     confirmed: number;
@@ -11,7 +14,7 @@ export interface Balance {
     total: number;
 }
 export interface Network {
-    type: 'livenet' | 'testnet';
+    type: 'Mainnet' | 'Testnet';
 }
 export interface SendTransferParams {
     from: string;
@@ -114,7 +117,11 @@ export declare class BitcoinProvider extends EventEmitter {
     /**
      * Get current network (Xverse Compatibility)
      */
-    wallet_getNetwork(): Promise<Network>;
+    wallet_getNetwork(): Promise<{
+        bitcoin: {
+            name: Network['type'];
+        };
+    }>;
     /**
      * Change network to Mainnet or Testnet (Xverse Compatibility)
      */

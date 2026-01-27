@@ -326,6 +326,7 @@ const announceBitcoinProvider = (provider: BitcoinProvider) => {
       'signPsbt',
       'sendTransfer',
       'getBalance',
+      'wallet_changeNetwork',
     ]
   };
 
