@@ -18,8 +18,11 @@ const log = (event: string, ...args: any[]) => {
 // WBIP001 Types
 export interface WalletAddress {
   address: string;
-  publicKey?: string;
-  purpose?: string; // BIP44, BIP49, BIP84, BIP86
+  publicKey: string;
+  purpose: 'payment';
+  addressType: 'p2wpkh';
+  network: 'Mainnet' | 'Testnet';
+  walletType: 'software' | 'ledger';
 }
 
 export interface Balance {
@@ -29,7 +32,7 @@ export interface Balance {
 }
 
 export interface Network {
-  type: 'livenet' | 'testnet';
+  type: 'Mainnet' | 'Testnet';
 }
 
 export interface SendTransferParams {
@@ -170,7 +173,7 @@ export class BitcoinProvider extends EventEmitter {
     const data = {
       jsonrpc: "2.0",
       method,
-      params: params || [],
+      params,
       id
     };
 
@@ -253,7 +256,7 @@ export class BitcoinProvider extends EventEmitter {
     icon: string;
     methods: string[];
   }> {
-    const result = await this.request("getInfo", []);
+    const result = await this.request("getInfo");
     return result;
   }
 
@@ -261,15 +264,15 @@ export class BitcoinProvider extends EventEmitter {
    * Get Bitcoin addresses for the current account
    */
   async getAddresses(): Promise<{addresses: WalletAddress[]}> {
-    const result = await this.request("getAddresses", []);
+    const result = await this.request("getAddresses");
     return result;
   }
 
-  /** 
+  /**
    * Get Bitcoin accounts for the current wallet
   */
  async getAccounts(): Promise<WalletAddress[]> {
-  const result = await this.request("getAccounts", []);
+  const result = await this.request("getAccounts");
   return result;
  }
 
@@ -277,7 +280,7 @@ export class BitcoinProvider extends EventEmitter {
   * Get the current Bitcoin account (Xverse Compatibility)
   */
  async wallet_getAccount(): Promise<WalletAddress> {
-  const result = await this.request("wallet_getAccount", []);
+  const result = await this.request("wallet_getAccount");
   return result;
  }
 
@@ -285,7 +288,7 @@ export class BitcoinProvider extends EventEmitter {
   * Connect the Bitcoin wallet to the current page
   */
  async connect(): Promise<{addresses: WalletAddress[]}> {
-  const result = await this.request("connect", []);
+  const result = await this.request("connect");
   return result;
  }
 
@@ -293,7 +296,7 @@ export class BitcoinProvider extends EventEmitter {
   * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
   */
   async wallet_connect(): Promise<{addresses: WalletAddress[]}> {
-    const result = await this.request("wallet_connect", []);
+    const result = await this.request("wallet_connect");
     return result;
    }
 
@@ -302,21 +305,21 @@ export class BitcoinProvider extends EventEmitter {
    * Request permissions to the Bitcoin wallet (Xverse Compatibility)
    */
    async wallet_requestPermissions(): Promise<void> {
-    await this.request("wallet_requestPermissions", []);
+    await this.request("wallet_requestPermissions");
    }
 
   /**
    * Disconnect the Bitcoin wallet from the current page
    */
   async disconnect(): Promise<void> {
-    await this.request("disconnect", []);
+    await this.request("disconnect");
   }
 
   /**
    * Sign a message with Bitcoin address
    */
   async signMessage(address: string, message: string): Promise<string> {
-    const result = await this.request("signMessage", [{ address, message }]);
+    const result = await this.request("signMessage", { address, message });
     return result;
   }
 
@@ -329,10 +332,10 @@ export class BitcoinProvider extends EventEmitter {
     psbtBase64: string,
     params?: SignPsbtParams
   ): Promise<SignPsbtResponse> {
-    const result = await this.request("signPsbt", [{
+    const result = await this.request("signPsbt", {
       psbt: psbtBase64,
       ...(params || {})
-    }]);
+    });
     return result;
   }
 
@@ -340,7 +343,7 @@ export class BitcoinProvider extends EventEmitter {
    * Send a Bitcoin transfer
    */
   async sendTransfer(params: SendTransferParams): Promise<string> {
-    const result = await this.request("sendTransfer", [params]);
+    const result = await this.request("sendTransfer", params);
     return result;
   }
 
@@ -348,7 +351,7 @@ export class BitcoinProvider extends EventEmitter {
    * Get balance for an address (defaults to current account)
    */
   async getBalance(address?: string): Promise<Balance> {
-    const result = await this.request("getBalance", address ? [{ address }] : []);
+    const result = await this.request("getBalance", address ? { address } : undefined);
     return result;
   }
 
@@ -356,7 +359,7 @@ export class BitcoinProvider extends EventEmitter {
    * Get current network (Xverse Compatibility)
    */
   async wallet_getNetwork(): Promise<Network> {
-    const result = await this.request("wallet_getNetwork", []);
+    const result = await this.request("wallet_getNetwork");
     return result;
   }
 
@@ -364,7 +367,7 @@ export class BitcoinProvider extends EventEmitter {
    * Change network to Mainnet or Testnet (Xverse Compatibility)
    */
   async wallet_changeNetwork(network: 'Mainnet' | 'Testnet'): Promise<void> {
-    await this.request("wallet_changeNetwork", [{ network }]);
+    await this.request("wallet_changeNetwork", { network });
   }
 
   // ========== Event Handling ==========
