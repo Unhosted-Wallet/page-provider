@@ -1,26 +1,26 @@
-import type { Wallet, WalletAccount } from '@wallet-standard/base';
-import { BitcoinProvider } from './bitcoinProvider';
+import type { Wallet, WalletAccount } from "@wallet-standard/base";
+import { BitcoinProvider } from "./bitcoinProvider";
 interface BitcoinConnectFeature {
-    'bitcoin:connect': {
-        version: '1.0.0';
+    "bitcoin:connect": {
+        version: "1.0.0";
         connect: () => Promise<WalletAccount[]>;
     };
 }
 interface BitcoinDisconnectFeature {
-    'bitcoin:disconnect': {
-        version: '1.0.0';
+    "bitcoin:disconnect": {
+        version: "1.0.0";
         disconnect: () => Promise<void>;
     };
 }
 interface StandardDisconnectFeature {
-    'standard:disconnect': {
-        version: '1.0.0';
+    "standard:disconnect": {
+        version: "1.0.0";
         disconnect: () => Promise<void>;
     };
 }
 interface BitcoinSignMessageFeature {
-    'bitcoin:signMessage': {
-        version: '1.0.0';
+    "bitcoin:signMessage": {
+        version: "1.0.0";
         signMessage: (input: {
             account: WalletAccount;
             message: string;
@@ -30,8 +30,8 @@ interface BitcoinSignMessageFeature {
     };
 }
 interface BitcoinSignTransactionFeature {
-    'bitcoin:signTransaction': {
-        version: '1.0.0';
+    "bitcoin:signTransaction": {
+        version: "1.0.0";
         signTransaction: (input: {
             account: WalletAccount;
             psbt: string | Uint8Array;
@@ -41,8 +41,8 @@ interface BitcoinSignTransactionFeature {
     };
 }
 interface BitcoinSignAndSendTransactionFeature {
-    'bitcoin:signAndSendTransaction': {
-        version: '1.0.0';
+    "bitcoin:signAndSendTransaction": {
+        version: "1.0.0";
         signAndSendTransaction: (input: {
             account: WalletAccount;
             psbt: string | Uint8Array;
@@ -52,8 +52,8 @@ interface BitcoinSignAndSendTransactionFeature {
     };
 }
 interface BitcoinSignPsbtFeature {
-    'bitcoin:signPsbt': {
-        version: '1.0.0';
+    "bitcoin:signPsbt": {
+        version: "1.0.0";
         signPsbt: (input: {
             account: WalletAccount;
             psbt: string | Uint8Array;

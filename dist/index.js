@@ -816,110 +816,128 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
 // Wallet Standard implementation for Unhosted Bitcoin wallet
 // https://github.com/ExodusMovement/bitcoin-wallet-standard
 var _UnhostedBitcoinWallet_version, _UnhostedBitcoinWallet_name, _UnhostedBitcoinWallet_icon, _UnhostedBitcoinWallet_chains, _UnhostedBitcoinWallet_features;
-const BITCOIN_MAINNET_CHAIN = 'bitcoin:mainnet';
+const BITCOIN_MAINNET_CHAIN = "bitcoin:mainnet";
 class UnhostedBitcoinWallet {
     psbtToBase64(psbt) {
-        if (typeof psbt === 'string') {
+        if (typeof psbt === "string") {
             // If it's already a string, check if it's hex and convert to base64
             if (/^[0-9a-fA-F]+$/.test(psbt)) {
-                return Buffer.from(psbt, 'hex').toString('base64');
+                return Buffer.from(psbt, "hex").toString("base64");
             }
             // assume it's already base64
             return psbt;
         }
-        return Buffer.from(psbt).toString('base64');
+        return Buffer.from(psbt).toString("base64");
     }
     base64ToPsbt(base64) {
-        return Uint8Array.from(Buffer.from(base64, 'base64'));
+        return Uint8Array.from(Buffer.from(base64, "base64"));
     }
     constructor(provider) {
-        _UnhostedBitcoinWallet_version.set(this, '1.0.0');
-        _UnhostedBitcoinWallet_name.set(this, 'Unhosted Wallet');
+        _UnhostedBitcoinWallet_version.set(this, "1.0.0");
+        _UnhostedBitcoinWallet_name.set(this, "Unhosted Wallet");
         _UnhostedBitcoinWallet_icon.set(this, iconb64);
         _UnhostedBitcoinWallet_chains.set(this, [BITCOIN_MAINNET_CHAIN]);
         this._accounts = [];
         _UnhostedBitcoinWallet_features.set(this, {
-            'bitcoin:connect': {
-                version: '1.0.0',
+            "bitcoin:connect": {
+                version: "1.0.0",
                 connect: async () => {
                     const result = await this.provider.connect();
                     this._accounts = result.addresses.map((addr) => ({
                         address: addr.address,
-                        publicKey: addr.publicKey ? new Uint8Array(Buffer.from(addr.publicKey, 'hex')) : new Uint8Array(),
+                        publicKey: addr.publicKey
+                            ? new Uint8Array(Buffer.from(addr.publicKey, "hex"))
+                            : new Uint8Array(),
                         chains: [BITCOIN_MAINNET_CHAIN],
-                        features: ['bitcoin:signMessage', 'bitcoin:signTransaction', 'bitcoin:signPsbt', 'bitcoin:signAndSendTransaction', 'bitcoin:connect', 'bitcoin:disconnect', 'standard:disconnect'],
+                        features: [
+                            "bitcoin:signMessage",
+                            "bitcoin:signTransaction",
+                            "bitcoin:signPsbt",
+                            "bitcoin:signAndSendTransaction",
+                            "bitcoin:connect",
+                            "bitcoin:disconnect",
+                            "standard:disconnect",
+                        ],
                     }));
                     return this._accounts;
                 },
             },
-            'bitcoin:disconnect': {
-                version: '1.0.0',
+            "bitcoin:disconnect": {
+                version: "1.0.0",
                 disconnect: async () => {
                     await this.provider.disconnect();
                 },
             },
-            'standard:disconnect': {
-                version: '1.0.0',
+            "standard:disconnect": {
+                version: "1.0.0",
                 disconnect: async () => {
                     await this.provider.disconnect();
                 },
             },
-            'bitcoin:signMessage': {
-                version: '1.0.0',
+            "bitcoin:signMessage": {
+                version: "1.0.0",
                 signMessage: async ({ account, message }) => {
                     const signature = await this.provider.signMessage(account.address, message);
                     return { signature };
                 },
             },
-            'bitcoin:signTransaction': {
-                version: '1.0.0',
+            "bitcoin:signTransaction": {
+                version: "1.0.0",
                 signTransaction: async ({ account, psbt }) => {
                     const psbtBase64 = this.psbtToBase64(psbt);
                     const response = await this.provider.signPsbt(psbtBase64);
                     return { signedTransaction: this.base64ToPsbt(response.psbt) };
                 },
             },
-            'bitcoin:signPsbt': {
-                version: '1.0.0',
+            "bitcoin:signPsbt": {
+                version: "1.0.0",
                 signPsbt: async ({ account, psbt }) => {
                     const psbtBase64 = this.psbtToBase64(psbt);
                     const response = await this.provider.signPsbt(psbtBase64);
                     return { signedPsbt: this.base64ToPsbt(response.psbt) };
                 },
             },
-            'bitcoin:signAndSendTransaction': {
-                version: '1.0.0',
+            "bitcoin:signAndSendTransaction": {
+                version: "1.0.0",
                 signAndSendTransaction: async ({ account, psbt }) => {
                     const psbtBase64 = this.psbtToBase64(psbt);
-                    const response = await this.provider.signPsbt(psbtBase64, { broadcast: true });
+                    const response = await this.provider.signPsbt(psbtBase64, {
+                        broadcast: true,
+                    });
                     if (!response.txid) {
-                        throw new Error('Failed to sign and send transaction');
+                        throw new Error("Failed to sign and send transaction");
                     }
                     return { txId: response.txid };
                 },
             },
         });
         this.provider = provider;
-        this.provider.on('bitcoin:accountsChanged', (accounts) => {
+        this.provider.on("bitcoin:accountsChanged", (accounts) => {
             if (accounts && accounts.length > 0) {
                 this._accounts = accounts.map((account) => {
-                    // Support both full WalletAddress objects and legacy string addresses
-                    const address = typeof account === 'string' ? account : account.address;
-                    const publicKey = typeof account === 'string' ? new Uint8Array() :
-                        (account.publicKey ? new Uint8Array(Buffer.from(account.publicKey, 'hex')) : new Uint8Array());
+                    const address = typeof account === "string" ? account : account.address;
+                    const publicKey = typeof account === "string"
+                        ? new Uint8Array()
+                        : account.publicKey
+                            ? new Uint8Array(Buffer.from(account.publicKey, "hex"))
+                            : new Uint8Array();
                     return {
                         address,
                         publicKey,
                         chains: [BITCOIN_MAINNET_CHAIN],
-                        features: ['bitcoin:signMessage', 'bitcoin:signTransaction', 'bitcoin:signAndSendTransaction'],
+                        features: [
+                            "bitcoin:signMessage",
+                            "bitcoin:signTransaction",
+                            "bitcoin:signAndSendTransaction",
+                        ],
                     };
                 });
             }
         });
-        this.provider.on('standard:disconnect', () => {
+        this.provider.on("standard:disconnect", () => {
             this._accounts = [];
         });
-        this.provider.on('bitcoin:disconnect', () => {
+        this.provider.on("bitcoin:disconnect", () => {
             this._accounts = [];
         });
     }
@@ -1437,6 +1455,7 @@ const announceBitcoinProvider = (provider) => {
             'signPsbt',
             'sendTransfer',
             'getBalance',
+            'wallet_changeNetwork',
         ]
     };
     window.btc_providers.push(providerInfo);

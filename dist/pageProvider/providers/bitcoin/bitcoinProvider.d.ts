@@ -117,7 +117,11 @@ export declare class BitcoinProvider extends EventEmitter {
     /**
      * Get current network (Xverse Compatibility)
      */
-    wallet_getNetwork(): Promise<Network>;
+    wallet_getNetwork(): Promise<{
+        bitcoin: {
+            name: Network['type'];
+        };
+    }>;
     /**
      * Change network to Mainnet or Testnet (Xverse Compatibility)
      */

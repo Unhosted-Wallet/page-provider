@@ -358,7 +358,7 @@ export class BitcoinProvider extends EventEmitter {
   /**
    * Get current network (Xverse Compatibility)
    */
-  async wallet_getNetwork(): Promise<Network> {
+  async wallet_getNetwork(): Promise<{ bitcoin: { name: Network['type'] } }> {
     const result = await this.request("wallet_getNetwork");
     return result;
   }
