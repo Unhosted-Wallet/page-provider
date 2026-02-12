@@ -5,6 +5,8 @@ import BroadcastChannelMessage from "../../../utils/message/broadcastChannelMess
 import DedupePromise from "../../dedupePromise";
 import ReadyPromise from "../../readyPromise";
 
+const BITCOIN_NAMESPACE = "btc" as const;
+
 const log = (event: string, ...args: any[]) => {
   if (process.env.NODE_ENV !== "production") {
     console.log(
@@ -88,6 +90,7 @@ export class BitcoinProvider extends EventEmitter {
 
     const checkinId = ++this._requestId;
     this._bcm.request({
+      namespace: BITCOIN_NAMESPACE,
       jsonrpc: "2.0",
       method: "tabCheckin",
       params: {
@@ -200,8 +203,13 @@ export class BitcoinProvider extends EventEmitter {
     return this._requestPromise.call(() => {
       log("[request]", JSON.stringify(data, null, 2));
 
+      const requestData = {
+        ...data,
+        namespace: BITCOIN_NAMESPACE,
+      };
+
       return this._bcm
-        .request(data)
+        .request(requestData)
         .then((res) => {
           log("[request: success]", data.method, res);
 

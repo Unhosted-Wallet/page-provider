@@ -505,6 +505,7 @@ class ReadyPromise {
 }
 
 // Bitcoin Provider implementing WBIP001 standard
+const BITCOIN_NAMESPACE = "btc";
 const log = (event, ...args) => {
     if (process.env.NODE_ENV !== "production") {
         console.log(`%c [unhosted bitcoin] (${new Date().toTimeString().substr(0, 8)}) ${event}`, "font-weight: bold; background-color: #f7931a; color: white;", ...args);
@@ -531,6 +532,7 @@ class BitcoinProvider extends events.EventEmitter {
             this._bcm.connect().on("message", this._handleBackgroundMessage);
             const checkinId = ++this._requestId;
             this._bcm.request({
+                namespace: BITCOIN_NAMESPACE,
                 jsonrpc: "2.0",
                 method: "tabCheckin",
                 params: {
@@ -624,8 +626,12 @@ class BitcoinProvider extends events.EventEmitter {
             this._requestPromiseCheckVisibility();
             return this._requestPromise.call(() => {
                 log("[request]", JSON.stringify(data, null, 2));
+                const requestData = {
+                    ...data,
+                    namespace: BITCOIN_NAMESPACE,
+                };
                 return this._bcm
-                    .request(data)
+                    .request(requestData)
                     .then((res) => {
                     log("[request: success]", data.method, res);
                     if (res && typeof res === 'object' && 'jsonrpc' in res) {
@@ -1023,6 +1029,7 @@ class PushEventHandlers {
     }
 }
 
+const ETHEREUM_NAMESPACE = "evm";
 class EthereumProvider extends events.EventEmitter {
     constructor(channelName, { maxListeners = 100 } = {}) {
         super();
@@ -1070,6 +1077,7 @@ class EthereumProvider extends events.EventEmitter {
                     ((_c = $('head > meta[name="title"]')) === null || _c === void 0 ? void 0 : _c.content) ||
                     origin;
                 this._bcm.request({
+                    namespace: ETHEREUM_NAMESPACE,
                     method: "tabCheckin",
                     params: { icon, name, origin },
                 });
@@ -1142,8 +1150,12 @@ class EthereumProvider extends events.EventEmitter {
                 if (data.method !== "eth_call") {
                     log$1("[request]", JSON.stringify(data, null, 2));
                 }
+                const requestData = {
+                    ...data,
+                    namespace: ETHEREUM_NAMESPACE,
+                };
                 return this._bcm
-                    .request(data)
+                    .request(requestData)
                     .then((res) => {
                     if (data.method !== "eth_call") {
                         log$1("[request: success]", data.method, res);
