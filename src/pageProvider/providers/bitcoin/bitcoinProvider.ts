@@ -21,10 +21,10 @@ const log = (event: string, ...args: any[]) => {
 export interface WalletAddress {
   address: string;
   publicKey: string;
-  purpose: 'payment';
-  addressType: 'p2wpkh';
-  network: 'Mainnet' | 'Testnet';
-  walletType: 'software' | 'ledger';
+  purpose: "payment";
+  addressType: "p2wpkh";
+  network: "Mainnet" | "Testnet";
+  walletType: "software" | "ledger";
 }
 
 export interface Balance {
@@ -34,14 +34,30 @@ export interface Balance {
 }
 
 export interface Network {
-  type: 'Mainnet' | 'Testnet';
+  type: "Mainnet" | "Testnet";
 }
 
 export interface SendTransferParams {
-  from: string;
-  to: string;
-  value: number; // satoshis
+  recipients?: {
+    address: string;
+    amount: number | string; // satoshis
+  }[];
+  network?: string;
+  account?: number;
   feeRate?: number; // sat/vbyte
+  // Legacy shape
+  from?: string;
+  to?: string;
+  value?: number | string; // satoshis
+}
+
+export interface SendTransferResponse {
+  txid: string;
+}
+
+export interface ConnectParams {
+  purposes?: ReadonlyArray<"payment" | "ordinals">;
+  message?: string;
 }
 
 export interface SignPsbtParams {
@@ -73,6 +89,13 @@ export class BitcoinProvider extends EventEmitter {
   private _dedupePromise = new DedupePromise([]);
   private _bcm: BroadcastChannelMessage;
 
+  private _unwrapJsonRpcResult = <T = any>(response: any): T => {
+    if (response && typeof response === "object" && "result" in response) {
+      return response.result as T;
+    }
+    return response as T;
+  };
+
   constructor(channelName: string, { maxListeners = 100 } = {}) {
     super();
     this.setMaxListeners(maxListeners);
@@ -103,10 +126,12 @@ export class BitcoinProvider extends EventEmitter {
     this._requestPromise.check(2);
 
     try {
-      const { isUnlocked, network, accounts }: any =
+      const providerState = this._unwrapJsonRpcResult<any>(
         await this.requestInternalMethods({
           method: "getBitcoinProviderState",
-        });
+        })
+      );
+      const { isUnlocked, network, accounts }: any = providerState || {};
 
       if (isUnlocked) {
         this._isUnlocked = true;
@@ -126,23 +151,16 @@ export class BitcoinProvider extends EventEmitter {
       this._isReady = true;
 
       if (this._cacheRequestsBeforeReady.length > 0) {
-        this._cacheRequestsBeforeReady.forEach(
-          ({ data, resolve, reject }) => {
-            this
-              .request(data)
-              .then(resolve)
-              .catch(reject);
-          }
-        );
+        this._cacheRequestsBeforeReady.forEach(({ data, resolve, reject }) => {
+          this.request(data).then(resolve).catch(reject);
+        });
         this._cacheRequestsBeforeReady = [];
       }
-    
+
       if (this._cacheEventListenersBeforeReady.length > 0) {
-        this._cacheEventListenersBeforeReady.forEach(
-          ([event, handler]) => {
-            this.on(event, handler);
-          }
-        );
+        this._cacheEventListenersBeforeReady.forEach(([event, handler]) => {
+          this.on(event, handler);
+        });
         this._cacheEventListenersBeforeReady = [];
       }
       this.emit("_initialized");
@@ -177,7 +195,7 @@ export class BitcoinProvider extends EventEmitter {
       jsonrpc: "2.0",
       method,
       params,
-      id
+      id,
     };
 
     if (!this._isReady) {
@@ -213,25 +231,16 @@ export class BitcoinProvider extends EventEmitter {
         .then((res) => {
           log("[request: success]", data.method, res);
 
-          if (res && typeof res === 'object' && 'jsonrpc' in res) {
-            if ('error' in res) {
+          if (res && typeof res === "object" && "jsonrpc" in res) {
+            if ("error" in res) {
               const error = res.error;
-              throw typeof error === 'object' ? error : new Error(String(error));
+              throw typeof error === "object"
+                ? error
+                : new Error(String(error));
             }
-            if ('result' in res) {
-              // JSON-RPC 2.0 success response
-              return {
-                id: data.id,
-                jsonrpc: data.jsonrpc,
-                result: res.result,
-              }
-            }
+            if ("result" in res) return res;
           }
-          return {
-            id: data.id,
-            jsonrpc: data.jsonrpc,
-            result: res,
-          }
+          return res;
         })
         .catch((err) => {
           log("[request: error]", data.method, serializeError(err));
@@ -247,7 +256,7 @@ export class BitcoinProvider extends EventEmitter {
       data = {
         jsonrpc: "2.0",
         ...data,
-        id
+        id,
       };
     }
     return this._dedupePromise.call(data.method, () => this._request(data));
@@ -264,57 +273,75 @@ export class BitcoinProvider extends EventEmitter {
     icon: string;
     methods: string[];
   }> {
-    const result = await this.request("getInfo");
+    const result = this._unwrapJsonRpcResult<{
+      name: string;
+      version: string;
+      icon: string;
+      methods: string[];
+    }>(await this.request("getInfo"));
     return result;
   }
 
   /**
    * Get Bitcoin addresses for the current account
    */
-  async getAddresses(): Promise<{addresses: WalletAddress[]}> {
-    const result = await this.request("getAddresses");
+  async getAddresses(
+    params?: ConnectParams
+  ): Promise<{ addresses: WalletAddress[] }> {
+    const result = this._unwrapJsonRpcResult<{ addresses: WalletAddress[] }>(
+      await this.request("getAddresses", params)
+    );
     return result;
   }
 
   /**
    * Get Bitcoin accounts for the current wallet
-  */
- async getAccounts(): Promise<WalletAddress[]> {
-  const result = await this.request("getAccounts");
-  return result;
- }
-
- /**
-  * Get the current Bitcoin account (Xverse Compatibility)
-  */
- async wallet_getAccount(): Promise<WalletAddress> {
-  const result = await this.request("wallet_getAccount");
-  return result;
- }
-
- /**
-  * Connect the Bitcoin wallet to the current page
-  */
- async connect(): Promise<{addresses: WalletAddress[]}> {
-  const result = await this.request("connect");
-  return result;
- }
+   */
+  async getAccounts(): Promise<WalletAddress[]> {
+    const result = this._unwrapJsonRpcResult<WalletAddress[]>(
+      await this.request("getAccounts")
+    );
+    return result;
+  }
 
   /**
-  * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
-  */
-  async wallet_connect(): Promise<{addresses: WalletAddress[]}> {
-    const result = await this.request("wallet_connect");
+   * Get the current Bitcoin account (Xverse Compatibility)
+   */
+  async wallet_getAccount(): Promise<WalletAddress> {
+    const result = this._unwrapJsonRpcResult<WalletAddress>(
+      await this.request("wallet_getAccount")
+    );
     return result;
-   }
+  }
 
+  /**
+   * Connect the Bitcoin wallet to the current page
+   */
+  async connect(
+    params?: ConnectParams
+  ): Promise<{ addresses: WalletAddress[] }> {
+    const result = this._unwrapJsonRpcResult<{ addresses: WalletAddress[] }>(
+      await this.request("connect", params)
+    );
+    return result;
+  }
+
+  /**
+   * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
+   */
+  async wallet_connect(): Promise<{ addresses: WalletAddress[] }> {
+    const result = this._unwrapJsonRpcResult<{ addresses: WalletAddress[] }>(
+      await this.request("wallet_connect")
+    );
+    return result;
+  }
 
   /**
    * Request permissions to the Bitcoin wallet (Xverse Compatibility)
    */
-   async wallet_requestPermissions(): Promise<void> {
+  async wallet_requestPermissions(): Promise<void> {
     await this.request("wallet_requestPermissions");
-   }
+  }
 
   /**
    * Disconnect the Bitcoin wallet from the current page
@@ -327,7 +354,9 @@ export class BitcoinProvider extends EventEmitter {
    * Sign a message with Bitcoin address
    */
   async signMessage(address: string, message: string): Promise<string> {
-    const result = await this.request("signMessage", { address, message });
+    const result = this._unwrapJsonRpcResult<string>(
+      await this.request("signMessage", { address, message })
+    );
     return result;
   }
 
@@ -340,18 +369,24 @@ export class BitcoinProvider extends EventEmitter {
     psbtBase64: string,
     params?: SignPsbtParams
   ): Promise<SignPsbtResponse> {
-    const result = await this.request("signPsbt", {
-      psbt: psbtBase64,
-      ...(params || {})
-    });
+    const result = this._unwrapJsonRpcResult<SignPsbtResponse>(
+      await this.request("signPsbt", {
+        psbt: psbtBase64,
+        ...(params || {}),
+      })
+    );
     return result;
   }
 
   /**
    * Send a Bitcoin transfer
    */
-  async sendTransfer(params: SendTransferParams): Promise<string> {
-    const result = await this.request("sendTransfer", params);
+  async sendTransfer(
+    params: SendTransferParams
+  ): Promise<SendTransferResponse> {
+    const result = this._unwrapJsonRpcResult<SendTransferResponse>(
+      await this.request("sendTransfer", params)
+    );
     return result;
   }
 
@@ -359,22 +394,26 @@ export class BitcoinProvider extends EventEmitter {
    * Get balance for an address (defaults to current account)
    */
   async getBalance(address?: string): Promise<Balance> {
-    const result = await this.request("getBalance", address ? { address } : undefined);
+    const result = this._unwrapJsonRpcResult<Balance>(
+      await this.request("getBalance", address ? { address } : undefined)
+    );
     return result;
   }
 
   /**
    * Get current network (Xverse Compatibility)
    */
-  async wallet_getNetwork(): Promise<{ bitcoin: { name: Network['type'] } }> {
-    const result = await this.request("wallet_getNetwork");
+  async wallet_getNetwork(): Promise<{ bitcoin: { name: Network["type"] } }> {
+    const result = this._unwrapJsonRpcResult<{
+      bitcoin: { name: Network["type"] };
+    }>(await this.request("wallet_getNetwork"));
     return result;
   }
 
   /**
    * Change network to Mainnet or Testnet (Xverse Compatibility)
    */
-  async wallet_changeNetwork(network: 'Mainnet' | 'Testnet'): Promise<void> {
+  async wallet_changeNetwork(network: "Mainnet" | "Testnet"): Promise<void> {
     await this.request("wallet_changeNetwork", { network });
   }
 

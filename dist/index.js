@@ -2,6 +2,7 @@
 
 var events = require('events');
 var ethRpcErrors = require('eth-rpc-errors');
+var features = require('@wallet-standard/features');
 var wallet = require('@wallet-standard/wallet');
 
 const iconb64 = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CjxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU4IiBmaWxsPSIjMDQwNDA1Ii8+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ4LjM1LDI3LjkyKSBzY2FsZSgxLjQ5MDkpIj4KICA8cGF0aCBkPSJNMTUuNDU4OCA0NC44MzI1QzE1LjQ1ODggNDYuMzYxNiAxNS4wMjI5IDQ3LjU3MTUgMTQuMTU1IDQ4LjQ1NDJDMTMuMjgzMiA0OS4zNDEgMTIuMDI2NiA0OS43ODI0IDEwLjM4NSA0OS43ODI0QzguNzQzNDkgNDkuNzgyNCA3LjQ4Mjg5IDQ5LjM0MSA2LjYxNSA0OC40NTQyQzUuNzQzMTggNDcuNTcxNSA1LjMxMTIgNDYuMzYxNiA1LjMxMTIgNDQuODMyNVYyOC40MDY1SDAuNTkwODJWNDQuNjg2N0MwLjU5MDgyIDQ2LjU5OCAwLjk3OTYwNCA0OC4yNTMzIDEuNzUzMjQgNDkuNjUyM0MyLjUyNjg4IDUxLjA1MTQgMy42NDYxMSA1Mi4xMjcyIDUuMTEwOTIgNTIuODhDNi41NzU3MyA1My42MzI3IDguMzMxMTUgNTQuMDExIDEwLjM4MTEgNTQuMDExQzEyLjQzMSA1NC4wMTEgMTQuMTg2NSA1My42MzI3IDE1LjY1MTMgNTIuODhDMTcuMTE2MSA1Mi4xMjcyIDE4LjIzNTMgNTEuMDUxNCAxOS4wMDkgNDkuNjUyM0MxOS43ODI2IDQ4LjI1MzMgMjAuMTcxNCA0Ni41OTggMjAuMTcxNCA0NC42ODY3VjI4LjQwNjVIMTUuNDU0OVY0NC44MzI1SDE1LjQ1ODhaIiBmaWxsPSIjRTkzNTNBIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNjcyOTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIvPgogIDxwYXRoIGQ9Ik0xNS40NTg4IDQwLjg5MTZDMTUuNDU4OCA0Mi40MjA3IDE1LjAyMjkgNDMuNjMwNiAxNC4xNTUgNDQuNTEzM0MxMy4yODMyIDQ1LjQwMDEgMTIuMDI2NiA0NS44NDE1IDEwLjM4NSA0NS44NDE1QzguNzQzNDkgNDUuODQxNSA3LjQ4Mjg5IDQ1LjQwMDEgNi42MTUgNDQuNTEzM0M1Ljc0MzE4IDQzLjYzMDYgNS4zMTEyIDQyLjQyMDcgNS4zMTEyIDQwLjg5MTZWMjQuNDY1NkgwLjU5MDgyVjQwLjc0NThDMC41OTA4MiA0Mi42NTcxIDAuOTc5NjA0IDQ0LjMxMjQgMS43NTMyNCA0NS43MTE0QzIuNTI2ODggNDcuMTEwNSAzLjY0NjExIDQ4LjE4NjMgNS4xMTA5MiA0OC45MzkxQzYuNTc1NzMgNDkuNjkxOCA4LjMzMTE1IDUwLjA3MDEgMTAuMzgxMSA1MC4wNzAxQzEyLjQzMSA1MC4wNzAxIDE0LjE4NjUgNDkuNjkxOCAxNS42NTEzIDQ4LjkzOTFDMTcuMTE2MSA0OC4xODYzIDE4LjIzNTMgNDcuMTEwNSAxOS4wMDkgNDUuNzExNEMxOS43ODI2IDQ0LjMxMjQgMjAuMTcxNCA0Mi42NTcxIDIwLjE3MTQgNDAuNzQ1OFYyNC40NjU2SDE1LjQ1NDlWNDAuODkxNkgxNS40NTg4WiIgZmlsbD0iI0VBNTlGNyIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjY3Mjk4IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiLz4KICA8cGF0aCBkPSJNMTUuNDU4OCAzNi45NTA1QzE1LjQ1ODggMzguNDc5NiAxNS4wMjI5IDM5LjY4OTUgMTQuMTU1IDQwLjU3MjNDMTMuMjgzMiA0MS40NTkgMTIuMDI2NiA0MS45MDA0IDEwLjM4NSA0MS45MDA0QzguNzQzNDkgNDEuOTAwNCA3LjQ4Mjg5IDQxLjQ1OSA2LjYxNSA0MC41NzIzQzUuNzQzMTggMzkuNjg5NSA1LjMxMTIgMzguNDc5NiA1LjMxMTIgMzYuOTUwNVYyMC41MjQ1SDAuNTkwODJWMzYuODA0N0MwLjU5MDgyIDM4LjcxNjEgMC45Nzk2MDQgNDAuMzcxMyAxLjc1MzI0IDQxLjc3MDNDMi41MjY4OCA0My4xNjk0IDMuNjQ2MTEgNDQuMjQ1MyA1LjExMDkyIDQ0Ljk5OEM2LjU3NTczIDQ1Ljc1MDcgOC4zMzExNSA0Ni4xMjkxIDEwLjM4MTEgNDYuMTI5MUMxMi40MzEgNDYuMTI5MSAxNC4xODY1IDQ1Ljc1MDcgMTUuNjUxMyA0NC45OThDMTcuMTE2MSA0NC4yNDUzIDE4LjIzNTMgNDMuMTY5NCAxOS4wMDkgNDEuNzcwM0MxOS43ODI2IDQwLjM3MTMgMjAuMTcxNCAzOC43MTYxIDIwLjE3MTQgMzYuODA0N1YyMC41MjQ1SDE1LjQ1NDlWMzYuOTUwNUgxNS40NTg4WiIgZmlsbD0iIzYzMzNENyIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjY3Mjk4IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiLz4KICA8cGF0aCBkPSJNMTUuNDU4OCAzMy4wMDk2QzE1LjQ1ODggMzQuNTM4NyAxNS4wMjI5IDM1Ljc0ODYgMTQuMTU1IDM2LjYzMTRDMTMuMjgzMiAzNy41MTgxIDEyLjAyNjYgMzcuOTU5NSAxMC4zODUgMzcuOTU5NUM4Ljc0MzQ5IDM3Ljk1OTUgNy40ODI4OSAzNy41MTgxIDYuNjE1IDM2LjYzMTRDNS43NDMxOCAzNS43NDg2IDUuMzExMiAzNC41Mzg3IDUuMzExMiAzMy4wMDk2VjE2LjU4MzZIMC41OTA4MlYzMi44NjM4QzAuNTkwODIgMzQuNzc1MiAwLjk3OTYwNCAzNi40MzA0IDEuNzUzMjQgMzcuODI5NEMyLjUyNjg4IDM5LjIyODUgMy42NDYxMSA0MC4zMDQ0IDUuMTEwOTIgNDEuMDU3MUM2LjU3NTczIDQxLjgwOTggOC4zMzExNSA0Mi4xODgyIDEwLjM4MTEgNDIuMTg4MkMxMi40MzEgNDIuMTg4MiAxNC4xODY1IDQxLjgwOTggMTUuNjUxMyA0MS4wNTcxQzE3LjExNjEgNDAuMzA0NCAxOC4yMzUzIDM5LjIyODUgMTkuMDA5IDM3LjgyOTRDMTkuNzgyNiAzNi40MzA0IDIwLjE3MTQgMzQuNzc1MiAyMC4xNzE0IDMyLjg2MzhWMTYuNTgzNkgxNS40NTQ5VjMzLjAwOTZIMTUuNDU4OFoiIGZpbGw9IiMyMjg3RUQiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC42NzI5OCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIi8+CiAgPHBhdGggZD0iTTE1LjQ1ODggMjkuMDY4OEMxNS40NTg4IDMwLjU5NzkgMTUuMDIyOSAzMS44MDc3IDE0LjE1NSAzMi42OTA1QzEzLjI4MzIgMzMuNTc3MiAxMi4wMjY2IDM0LjAxODYgMTAuMzg1IDM0LjAxODZDOC43NDM0OSAzNC4wMTg2IDcuNDgyODkgMzMuNTc3MiA2LjYxNSAzMi42OTA1QzUuNzQzMTggMzEuODA3NyA1LjMxMTIgMzAuNTk3OSA1LjMxMTIgMjkuMDY4OFYxMi42NDI3SDAuNTkwODJWMjguOTIyOUMwLjU5MDgyIDMwLjgzNDMgMC45Nzk2MDQgMzIuNDg5NSAxLjc1MzI0IDMzLjg4ODZDMi41MjY4OCAzNS4yODc2IDMuNjQ2MTEgMzYuMzYzNSA1LjExMDkyIDM3LjExNjJDNi41NzU3MyAzNy44NjkgOC4zMzExNSAzOC4yNDczIDEwLjM4MTEgMzguMjQ3M0MxMi40MzEgMzguMjQ3MyAxNC4xODY1IDM3Ljg2OSAxNS42NTEzIDM3LjExNjJDMTcuMTE2MSAzNi4zNjM1IDE4LjIzNTMgMzUuMjg3NiAxOS4wMDkgMzMuODg4NkMxOS43ODI2IDMyLjQ4OTUgMjAuMTcxNCAzMC44MzQzIDIwLjE3MTQgMjguOTIyOVYxMi42NDI3SDE1LjQ1NDlWMjkuMDY4OEgxNS40NTg4WiIgZmlsbD0iI0ZDRjA1RSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIwLjY3Mjk4IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiLz4KICA8cGF0aCBkPSJNMTUuNDU4OCAyNS4xMjc3QzE1LjQ1ODggMjYuNjU2OCAxNS4wMjI5IDI3Ljg2NjYgMTQuMTU1IDI4Ljc0OTRDMTMuMjgzMiAyOS42MzYxIDEyLjAyNjYgMzAuMDc3NSAxMC4zODUgMzAuMDc3NUM4Ljc0MzQ5IDMwLjA3NzUgNy40ODI4OSAyOS42MzYxIDYuNjE1IDI4Ljc0OTRDNS43NDMxOCAyNy44NjY2IDUuMzExMiAyNi42NTY4IDUuMzExMiAyNS4xMjc3VjguNzAxNjRIMC41OTA4MlYyNC45ODE4QzAuNTkwODIgMjYuODkzMiAwLjk3OTYwNCAyOC41NDg0IDEuNzUzMjQgMjkuOTQ3NUMyLjUyNjg4IDMxLjM0NjUgMy42NDYxMSAzMi40MjI0IDUuMTEwOTIgMzMuMTc1MUM2LjU3NTczIDMzLjkyNzkgOC4zMzExNSAzNC4zMDYyIDEwLjM4MTEgMzQuMzA2MkMxMi40MzEgMzQuMzA2MiAxNC4xODY1IDMzLjkyNzkgMTUuNjUxMyAzMy4xNzUxQzE3LjExNjEgMzIuNDIyNCAxOC4yMzUzIDMxLjM0NjUgMTkuMDA5IDI5Ljk0NzVDMTkuNzgyNiAyOC41NDg0IDIwLjE3MTQgMjYuODkzMiAyMC4xNzE0IDI0Ljk4MThWOC43MDE2NEgxNS40NTQ5VjI1LjEyNzdIMTUuNDU4OFoiIGZpbGw9IiNCRUZBNjEiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC42NzI5OCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIi8+CiAgPHBhdGggZD0iTTE1LjQ1ODggMjEuMTg2OEMxNS40NTg4IDIyLjcxNTkgMTUuMDIyOSAyMy45MjU4IDE0LjE1NSAyNC44MDg2QzEzLjI4MzIgMjUuNjk1MyAxMi4wMjY2IDI2LjEzNjcgMTAuMzg1IDI2LjEzNjdDOC43NDM0OSAyNi4xMzY3IDcuNDgyODkgMjUuNjk1MyA2LjYxNSAyNC44MDg2QzUuNzQzMTggMjMuOTI1OCA1LjMxMTIgMjIuNzE1OSA1LjMxMTIgMjEuMTg2OFY0Ljc2MDc3SDAuNTkwODJWMjEuMDQxQzAuNTkwODIgMjIuOTUyNCAwLjk3OTYwNCAyNC42MDc2IDEuNzUzMjQgMjYuMDA2NkMyLjUyNjg4IDI3LjQwNTcgMy42NDYxMSAyOC40ODE1IDUuMTEwOTIgMjkuMjM0M0M2LjU3NTczIDI5Ljk4NyA4LjMzMTE1IDMwLjM2NTMgMTAuMzgxMSAzMC4zNjUzQzEyLjQzMSAzMC4zNjUzIDE0LjE4NjUgMjkuOTg3IDE1LjY1MTMgMjkuMjM0M0MxNy4xMTYxIDI4LjQ4MTUgMTguMjM1MyAyNy40MDU3IDE5LjAwOSAyNi4wMDY2QzE5Ljc4MjYgMjQuNjA3NiAyMC4xNzE0IDIyLjk1MjQgMjAuMTcxNCAyMS4wNDFWNC43NjA3N0gxNS40NTQ5VjIxLjE4NjhIMTUuNDU4OFoiIGZpbGw9IiM1QkVDN0IiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMC42NzI5OCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIi8+CiAgPHBhdGggZD0iTTE1LjQ1ODggMTcuMjQ1N0MxNS40NTg4IDE4Ljc3NDggMTUuMDIyOSAxOS45ODQ3IDE0LjE1NSAyMC44Njc1QzEzLjI4MzIgMjEuNzU0MiAxMi4wMjY2IDIyLjE5NTYgMTAuMzg1IDIyLjE5NTZDOC43NDM0OSAyMi4xOTU2IDcuNDgyODkgMjEuNzU0MiA2LjYxNSAyMC44Njc1QzUuNzQzMTggMTkuOTg0NyA1LjMxMTIgMTguNzc0OCA1LjMxMTIgMTcuMjQ1N1YwLjgxOTY3MkgwLjU5MDgyVjE3LjA5OTlDMC41OTA4MiAxOS4wMTEyIDAuOTc5NjA0IDIwLjY2NjUgMS43NTMyNCAyMi4wNjU1QzIuNTI2ODggMjMuNDY0NiAzLjY0NjExIDI0LjU0MDQgNS4xMTA5MiAyNS4yOTMyQzYuNTc1NzMgMjYuMDQ1OSA4LjMzMTE1IDI2LjQyNDIgMTAuMzgxMSAyNi40MjQyQzEyLjQzMSAyNi40MjQyIDE0LjE4NjUgMjYuMDQ1OSAxNS42NTEzIDI1LjI5MzJDMTcuMTE2MSAyNC41NDA0IDE4LjIzNTMgMjMuNDY0NiAxOS4wMDkgMjIuMDY1NUMxOS43ODI2IDIwLjY2NjUgMjAuMTcxNCAxOS4wMTEyIDIwLjE3MTQgMTcuMDk5OVYwLjgxOTY3MkgxNS40NTQ5VjE3LjI0NTdIMTUuNDU4OFoiIGZpbGw9IndoaXRlIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuNjcyOTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIvPgo8L2c+Cjwvc3ZnPg==";
@@ -527,6 +528,12 @@ class BitcoinProvider extends events.EventEmitter {
         this._requestId = 0;
         this._requestPromise = new ReadyPromise(2);
         this._dedupePromise = new DedupePromise([]);
+        this._unwrapJsonRpcResult = (response) => {
+            if (response && typeof response === "object" && "result" in response) {
+                return response.result;
+            }
+            return response;
+        };
         this.initialize = async () => {
             document.addEventListener("visibilitychange", this._requestPromiseCheckVisibility);
             this._bcm.connect().on("message", this._handleBackgroundMessage);
@@ -543,9 +550,10 @@ class BitcoinProvider extends events.EventEmitter {
             });
             this._requestPromise.check(2);
             try {
-                const { isUnlocked, network, accounts } = await this.requestInternalMethods({
+                const providerState = this._unwrapJsonRpcResult(await this.requestInternalMethods({
                     method: "getBitcoinProviderState",
-                });
+                }));
+                const { isUnlocked, network, accounts } = providerState || {};
                 if (isUnlocked) {
                     this._isUnlocked = true;
                 }
@@ -564,10 +572,7 @@ class BitcoinProvider extends events.EventEmitter {
                 this._isReady = true;
                 if (this._cacheRequestsBeforeReady.length > 0) {
                     this._cacheRequestsBeforeReady.forEach(({ data, resolve, reject }) => {
-                        this
-                            .request(data)
-                            .then(resolve)
-                            .catch(reject);
+                        this.request(data).then(resolve).catch(reject);
                     });
                     this._cacheRequestsBeforeReady = [];
                 }
@@ -605,7 +610,7 @@ class BitcoinProvider extends events.EventEmitter {
                 jsonrpc: "2.0",
                 method,
                 params,
-                id
+                id,
             };
             if (!this._isReady) {
                 const promise = new Promise((resolve, reject) => {
@@ -634,25 +639,17 @@ class BitcoinProvider extends events.EventEmitter {
                     .request(requestData)
                     .then((res) => {
                     log("[request: success]", data.method, res);
-                    if (res && typeof res === 'object' && 'jsonrpc' in res) {
-                        if ('error' in res) {
+                    if (res && typeof res === "object" && "jsonrpc" in res) {
+                        if ("error" in res) {
                             const error = res.error;
-                            throw typeof error === 'object' ? error : new Error(String(error));
+                            throw typeof error === "object"
+                                ? error
+                                : new Error(String(error));
                         }
-                        if ('result' in res) {
-                            // JSON-RPC 2.0 success response
-                            return {
-                                id: data.id,
-                                jsonrpc: data.jsonrpc,
-                                result: res.result,
-                            };
-                        }
+                        if ("result" in res)
+                            return res;
                     }
-                    return {
-                        id: data.id,
-                        jsonrpc: data.jsonrpc,
-                        result: res,
-                    };
+                    return res;
                 })
                     .catch((err) => {
                     log("[request: error]", data.method, ethRpcErrors.serializeError(err));
@@ -667,7 +664,7 @@ class BitcoinProvider extends events.EventEmitter {
                 data = {
                     jsonrpc: "2.0",
                     ...data,
-                    id
+                    id,
                 };
             }
             return this._dedupePromise.call(data.method, () => this._request(data));
@@ -695,42 +692,42 @@ class BitcoinProvider extends events.EventEmitter {
      * Get wallet information (metadata)
      */
     async getInfo() {
-        const result = await this.request("getInfo");
+        const result = this._unwrapJsonRpcResult(await this.request("getInfo"));
         return result;
     }
     /**
      * Get Bitcoin addresses for the current account
      */
-    async getAddresses() {
-        const result = await this.request("getAddresses");
+    async getAddresses(params) {
+        const result = this._unwrapJsonRpcResult(await this.request("getAddresses", params));
         return result;
     }
     /**
      * Get Bitcoin accounts for the current wallet
-    */
+     */
     async getAccounts() {
-        const result = await this.request("getAccounts");
+        const result = this._unwrapJsonRpcResult(await this.request("getAccounts"));
         return result;
     }
     /**
      * Get the current Bitcoin account (Xverse Compatibility)
      */
     async wallet_getAccount() {
-        const result = await this.request("wallet_getAccount");
+        const result = this._unwrapJsonRpcResult(await this.request("wallet_getAccount"));
         return result;
     }
     /**
      * Connect the Bitcoin wallet to the current page
      */
-    async connect() {
-        const result = await this.request("connect");
+    async connect(params) {
+        const result = this._unwrapJsonRpcResult(await this.request("connect", params));
         return result;
     }
     /**
-    * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
-    */
+     * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
+     */
     async wallet_connect() {
-        const result = await this.request("wallet_connect");
+        const result = this._unwrapJsonRpcResult(await this.request("wallet_connect"));
         return result;
     }
     /**
@@ -749,7 +746,7 @@ class BitcoinProvider extends events.EventEmitter {
      * Sign a message with Bitcoin address
      */
     async signMessage(address, message) {
-        const result = await this.request("signMessage", { address, message });
+        const result = this._unwrapJsonRpcResult(await this.request("signMessage", { address, message }));
         return result;
     }
     /**
@@ -758,31 +755,31 @@ class BitcoinProvider extends events.EventEmitter {
      * https://docs.xverse.app/sats-connect/bitcoin-methods/signpsbt
      */
     async signPsbt(psbtBase64, params) {
-        const result = await this.request("signPsbt", {
+        const result = this._unwrapJsonRpcResult(await this.request("signPsbt", {
             psbt: psbtBase64,
-            ...(params || {})
-        });
+            ...(params || {}),
+        }));
         return result;
     }
     /**
      * Send a Bitcoin transfer
      */
     async sendTransfer(params) {
-        const result = await this.request("sendTransfer", params);
+        const result = this._unwrapJsonRpcResult(await this.request("sendTransfer", params));
         return result;
     }
     /**
      * Get balance for an address (defaults to current account)
      */
     async getBalance(address) {
-        const result = await this.request("getBalance", address ? { address } : undefined);
+        const result = this._unwrapJsonRpcResult(await this.request("getBalance", address ? { address } : undefined));
         return result;
     }
     /**
      * Get current network (Xverse Compatibility)
      */
     async wallet_getNetwork() {
-        const result = await this.request("wallet_getNetwork");
+        const result = this._unwrapJsonRpcResult(await this.request("wallet_getNetwork"));
         return result;
     }
     /**
@@ -821,84 +818,156 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
 
 // Wallet Standard implementation for Unhosted Bitcoin wallet
 // https://github.com/ExodusMovement/bitcoin-wallet-standard
-var _UnhostedBitcoinWallet_version, _UnhostedBitcoinWallet_name, _UnhostedBitcoinWallet_icon, _UnhostedBitcoinWallet_chains, _UnhostedBitcoinWallet_features;
+var _UnhostedBitcoinWallet_instances, _UnhostedBitcoinWallet_version, _UnhostedBitcoinWallet_name, _UnhostedBitcoinWallet_icon, _UnhostedBitcoinWallet_chains, _UnhostedBitcoinWallet_listeners, _UnhostedBitcoinWallet_on, _UnhostedBitcoinWallet_off, _UnhostedBitcoinWallet_emit, _UnhostedBitcoinWallet_features;
 const BITCOIN_MAINNET_CHAIN = "bitcoin:mainnet";
+const BITCOIN_TESTNET_CHAIN = "bitcoin:testnet";
 class UnhostedBitcoinWallet {
+    emitAccountsChanged() {
+        __classPrivateFieldGet(this, _UnhostedBitcoinWallet_instances, "m", _UnhostedBitcoinWallet_emit).call(this, "change", {
+            accounts: this.accounts,
+        });
+    }
+    mapChain(network) {
+        return (network === null || network === void 0 ? void 0 : network.toLowerCase().includes("test"))
+            ? BITCOIN_TESTNET_CHAIN
+            : BITCOIN_MAINNET_CHAIN;
+    }
+    mapSignature(signature) {
+        const value = `${signature || ""}`.trim();
+        if (!value) {
+            return new Uint8Array();
+        }
+        if (/^[0-9a-fA-F]+$/.test(value) && value.length % 2 === 0) {
+            return Uint8Array.from(Buffer.from(value, "hex"));
+        }
+        return Uint8Array.from(Buffer.from(value, "base64"));
+    }
+    mapToWalletAccount(account) {
+        return {
+            address: account.address,
+            publicKey: account.publicKey && account.publicKey.length > 0
+                ? new Uint8Array(Buffer.from(account.publicKey, "hex"))
+                : new Uint8Array(),
+            chains: [this.mapChain(account.network)],
+            features: [
+                "bitcoin:signMessage",
+                "bitcoin:signTransaction",
+                "bitcoin:signPsbt",
+                "bitcoin:signAndSendTransaction",
+                "bitcoin:connect",
+                "bitcoin:disconnect",
+                "standard:disconnect",
+            ],
+        };
+    }
+    setAccounts(accounts) {
+        this._accounts = accounts;
+        this.emitAccountsChanged();
+    }
+    clearAccounts() {
+        if (this._accounts.length === 0)
+            return;
+        this._accounts = [];
+        this.emitAccountsChanged();
+    }
+    buildSignInputs(inputsToSign) {
+        const signInputs = {};
+        inputsToSign.forEach(({ account, signingIndexes }) => {
+            const address = account === null || account === void 0 ? void 0 : account.address;
+            if (!address)
+                return;
+            const existing = signInputs[address] || [];
+            signInputs[address] = Array.from(new Set([...(existing || []), ...(signingIndexes || [])]));
+        });
+        return signInputs;
+    }
     psbtToBase64(psbt) {
-        if (typeof psbt === "string") {
-            // If it's already a string, check if it's hex and convert to base64
-            if (/^[0-9a-fA-F]+$/.test(psbt)) {
-                return Buffer.from(psbt, "hex").toString("base64");
-            }
-            // assume it's already base64
+        return Buffer.from(psbt).toString("base64");
+    }
+    normalizePsbt(psbt) {
+        if (typeof psbt !== "string") {
             return psbt;
         }
-        return Buffer.from(psbt).toString("base64");
+        const value = psbt.trim();
+        if (/^[0-9a-fA-F]+$/.test(value) && value.length % 2 === 0) {
+            return Uint8Array.from(Buffer.from(value, "hex"));
+        }
+        return Uint8Array.from(Buffer.from(value, "base64"));
     }
     base64ToPsbt(base64) {
         return Uint8Array.from(Buffer.from(base64, "base64"));
     }
     constructor(provider) {
+        _UnhostedBitcoinWallet_instances.add(this);
         _UnhostedBitcoinWallet_version.set(this, "1.0.0");
         _UnhostedBitcoinWallet_name.set(this, "Unhosted Wallet");
         _UnhostedBitcoinWallet_icon.set(this, iconb64);
-        _UnhostedBitcoinWallet_chains.set(this, [BITCOIN_MAINNET_CHAIN]);
+        _UnhostedBitcoinWallet_chains.set(this, [BITCOIN_MAINNET_CHAIN, BITCOIN_TESTNET_CHAIN]);
+        _UnhostedBitcoinWallet_listeners.set(this, {});
         this._accounts = [];
+        _UnhostedBitcoinWallet_on.set(this, (event, listener) => {
+            var _a;
+            ((_a = __classPrivateFieldGet(this, _UnhostedBitcoinWallet_listeners, "f")[event]) === null || _a === void 0 ? void 0 : _a.push(listener)) || (__classPrivateFieldGet(this, _UnhostedBitcoinWallet_listeners, "f")[event] = [listener]);
+            return () => {
+                __classPrivateFieldGet(this, _UnhostedBitcoinWallet_instances, "m", _UnhostedBitcoinWallet_off).call(this, event, listener);
+            };
+        });
         _UnhostedBitcoinWallet_features.set(this, {
+            [features.StandardEvents]: {
+                version: "1.0.0",
+                on: __classPrivateFieldGet(this, _UnhostedBitcoinWallet_on, "f"),
+            },
             "bitcoin:connect": {
                 version: "1.0.0",
-                connect: async () => {
-                    const result = await this.provider.connect();
-                    this._accounts = result.addresses.map((addr) => ({
-                        address: addr.address,
-                        publicKey: addr.publicKey
-                            ? new Uint8Array(Buffer.from(addr.publicKey, "hex"))
-                            : new Uint8Array(),
-                        chains: [BITCOIN_MAINNET_CHAIN],
-                        features: [
-                            "bitcoin:signMessage",
-                            "bitcoin:signTransaction",
-                            "bitcoin:signPsbt",
-                            "bitcoin:signAndSendTransaction",
-                            "bitcoin:connect",
-                            "bitcoin:disconnect",
-                            "standard:disconnect",
-                        ],
-                    }));
-                    return this._accounts;
+                connect: async (input) => {
+                    const result = await this.provider.connect({
+                        purposes: (input === null || input === void 0 ? void 0 : input.purposes) || ["payment"],
+                    });
+                    const accounts = ((result === null || result === void 0 ? void 0 : result.addresses) || []).map((addr) => this.mapToWalletAccount(addr));
+                    this.setAccounts(accounts);
+                    return { accounts: this.accounts };
                 },
             },
             "bitcoin:disconnect": {
                 version: "1.0.0",
                 disconnect: async () => {
                     await this.provider.disconnect();
+                    this.clearAccounts();
                 },
             },
             "standard:disconnect": {
                 version: "1.0.0",
                 disconnect: async () => {
                     await this.provider.disconnect();
+                    this.clearAccounts();
                 },
             },
             "bitcoin:signMessage": {
                 version: "1.0.0",
-                signMessage: async ({ account, message }) => {
-                    const signature = await this.provider.signMessage(account.address, message);
-                    return { signature };
-                },
+                signMessage: async (...inputs) => Promise.all(inputs.map(async ({ account, message }) => {
+                    const messageText = new TextDecoder().decode(message);
+                    const signature = await this.provider.signMessage(account.address, messageText);
+                    return {
+                        signedMessage: Uint8Array.from(message),
+                        signature: this.mapSignature(signature),
+                    };
+                })),
             },
             "bitcoin:signTransaction": {
                 version: "1.0.0",
-                signTransaction: async ({ account, psbt }) => {
+                signTransaction: async (...inputs) => Promise.all(inputs.map(async ({ psbt, inputsToSign }) => {
                     const psbtBase64 = this.psbtToBase64(psbt);
-                    const response = await this.provider.signPsbt(psbtBase64);
-                    return { signedTransaction: this.base64ToPsbt(response.psbt) };
-                },
+                    const signInputs = this.buildSignInputs(inputsToSign || []);
+                    const response = await this.provider.signPsbt(psbtBase64, {
+                        ...(Object.keys(signInputs).length > 0 ? { signInputs } : {}),
+                    });
+                    return { signedPsbt: this.base64ToPsbt(response.psbt) };
+                })),
             },
             "bitcoin:signPsbt": {
                 version: "1.0.0",
                 signPsbt: async ({ account, psbt }) => {
-                    const psbtBase64 = this.psbtToBase64(psbt);
+                    const psbtBase64 = this.psbtToBase64(this.normalizePsbt(psbt));
                     const response = await this.provider.signPsbt(psbtBase64);
                     return { signedPsbt: this.base64ToPsbt(response.psbt) };
                 },
@@ -906,7 +975,7 @@ class UnhostedBitcoinWallet {
             "bitcoin:signAndSendTransaction": {
                 version: "1.0.0",
                 signAndSendTransaction: async ({ account, psbt }) => {
-                    const psbtBase64 = this.psbtToBase64(psbt);
+                    const psbtBase64 = this.psbtToBase64(this.normalizePsbt(psbt));
                     const response = await this.provider.signPsbt(psbtBase64, {
                         broadcast: true,
                     });
@@ -920,38 +989,29 @@ class UnhostedBitcoinWallet {
         this.provider = provider;
         this.provider.on("bitcoin:accountsChanged", (accounts) => {
             if (accounts && accounts.length > 0) {
-                this._accounts = accounts.map((account) => {
-                    const address = typeof account === "string" ? account : account.address;
-                    const publicKey = typeof account === "string"
-                        ? new Uint8Array()
-                        : account.publicKey
-                            ? new Uint8Array(Buffer.from(account.publicKey, "hex"))
-                            : new Uint8Array();
-                    return {
-                        address,
-                        publicKey,
-                        chains: [BITCOIN_MAINNET_CHAIN],
-                        features: [
-                            "bitcoin:signMessage",
-                            "bitcoin:signTransaction",
-                            "bitcoin:signAndSendTransaction",
-                        ],
-                    };
-                });
+                this.setAccounts(accounts.map((account) => {
+                    if (typeof account === "string") {
+                        return this.mapToWalletAccount({ address: account });
+                    }
+                    return this.mapToWalletAccount(account);
+                }));
+            }
+            else {
+                this.clearAccounts();
             }
         });
         this.provider.on("standard:disconnect", () => {
-            this._accounts = [];
+            this.clearAccounts();
         });
         this.provider.on("bitcoin:disconnect", () => {
-            this._accounts = [];
+            this.clearAccounts();
         });
     }
     get chains() {
         return __classPrivateFieldGet(this, _UnhostedBitcoinWallet_chains, "f");
     }
     get accounts() {
-        return this._accounts;
+        return this._accounts.slice();
     }
     get features() {
         return __classPrivateFieldGet(this, _UnhostedBitcoinWallet_features, "f");
@@ -966,7 +1026,15 @@ class UnhostedBitcoinWallet {
         return __classPrivateFieldGet(this, _UnhostedBitcoinWallet_version, "f");
     }
 }
-_UnhostedBitcoinWallet_version = new WeakMap(), _UnhostedBitcoinWallet_name = new WeakMap(), _UnhostedBitcoinWallet_icon = new WeakMap(), _UnhostedBitcoinWallet_chains = new WeakMap(), _UnhostedBitcoinWallet_features = new WeakMap();
+_UnhostedBitcoinWallet_version = new WeakMap(), _UnhostedBitcoinWallet_name = new WeakMap(), _UnhostedBitcoinWallet_icon = new WeakMap(), _UnhostedBitcoinWallet_chains = new WeakMap(), _UnhostedBitcoinWallet_listeners = new WeakMap(), _UnhostedBitcoinWallet_on = new WeakMap(), _UnhostedBitcoinWallet_features = new WeakMap(), _UnhostedBitcoinWallet_instances = new WeakSet(), _UnhostedBitcoinWallet_off = function _UnhostedBitcoinWallet_off(event, listener) {
+    var _a;
+    __classPrivateFieldGet(this, _UnhostedBitcoinWallet_listeners, "f")[event] = (_a = __classPrivateFieldGet(this, _UnhostedBitcoinWallet_listeners, "f")[event]) === null || _a === void 0 ? void 0 : _a.filter((existingListener) => existingListener !== listener);
+}, _UnhostedBitcoinWallet_emit = function _UnhostedBitcoinWallet_emit(event, ...args) {
+    var _a;
+    (_a = __classPrivateFieldGet(this, _UnhostedBitcoinWallet_listeners, "f")[event]) === null || _a === void 0 ? void 0 : _a.forEach((listener) => {
+        listener.apply(null, args);
+    });
+};
 
 class PushEventHandlers {
     constructor(provider) {
