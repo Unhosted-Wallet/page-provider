@@ -6,6 +6,7 @@ import ReadyPromise from "src/pageProvider/readyPromise";
 import { $, domReadyCall, log } from "src/pageProvider/utils";
 import BroadcastChannelMessage from "src/utils/message/broadcastChannelMessage";
 
+const ETHEREUM_NAMESPACE = "evm" as const;
 
 interface StateProvider {
     accounts: string[] | null;
@@ -85,6 +86,7 @@ export class EthereumProvider extends EventEmitter {
           origin;
   
         this._bcm.request({
+          namespace: ETHEREUM_NAMESPACE,
           method: "tabCheckin",
           params: { icon, name, origin },
         });
@@ -167,8 +169,13 @@ export class EthereumProvider extends EventEmitter {
           log("[request]", JSON.stringify(data, null, 2));
         }
   
+        const requestData = {
+          ...data,
+          namespace: ETHEREUM_NAMESPACE,
+        };
+
         return this._bcm
-          .request(data)
+          .request(requestData)
           .then((res) => {
             if (data.method !== "eth_call") {
               log("[request: success]", data.method, res);

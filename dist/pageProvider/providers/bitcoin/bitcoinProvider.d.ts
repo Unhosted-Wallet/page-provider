@@ -3,10 +3,10 @@ import { EventEmitter } from "events";
 export interface WalletAddress {
     address: string;
     publicKey: string;
-    purpose: 'payment';
-    addressType: 'p2wpkh';
-    network: 'Mainnet' | 'Testnet';
-    walletType: 'software' | 'ledger';
+    purpose: "payment";
+    addressType: "p2wpkh";
+    network: "Mainnet" | "Testnet";
+    walletType: "software" | "ledger";
 }
 export interface Balance {
     confirmed: number;
@@ -14,13 +14,26 @@ export interface Balance {
     total: number;
 }
 export interface Network {
-    type: 'Mainnet' | 'Testnet';
+    type: "Mainnet" | "Testnet";
 }
 export interface SendTransferParams {
-    from: string;
-    to: string;
-    value: number;
+    recipients?: {
+        address: string;
+        amount: number | string;
+    }[];
+    network?: string;
+    account?: number;
     feeRate?: number;
+    from?: string;
+    to?: string;
+    value?: number | string;
+}
+export interface SendTransferResponse {
+    txid: string;
+}
+export interface ConnectParams {
+    purposes?: ReadonlyArray<"payment" | "ordinals">;
+    message?: string;
 }
 export interface SignPsbtParams {
     signInputs?: Record<string, number[]>;
@@ -44,6 +57,7 @@ export declare class BitcoinProvider extends EventEmitter {
     private _requestPromise;
     private _dedupePromise;
     private _bcm;
+    private _unwrapJsonRpcResult;
     constructor(channelName: string, { maxListeners }?: {
         maxListeners?: number | undefined;
     });
@@ -65,12 +79,12 @@ export declare class BitcoinProvider extends EventEmitter {
     /**
      * Get Bitcoin addresses for the current account
      */
-    getAddresses(): Promise<{
+    getAddresses(params?: ConnectParams): Promise<{
         addresses: WalletAddress[];
     }>;
     /**
      * Get Bitcoin accounts for the current wallet
-    */
+     */
     getAccounts(): Promise<WalletAddress[]>;
     /**
      * Get the current Bitcoin account (Xverse Compatibility)
@@ -79,12 +93,12 @@ export declare class BitcoinProvider extends EventEmitter {
     /**
      * Connect the Bitcoin wallet to the current page
      */
-    connect(): Promise<{
+    connect(params?: ConnectParams): Promise<{
         addresses: WalletAddress[];
     }>;
     /**
-    * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
-    */
+     * Connect the Bitcoin wallet to the current page (Xverse Compatibility)
+     */
     wallet_connect(): Promise<{
         addresses: WalletAddress[];
     }>;
@@ -109,7 +123,7 @@ export declare class BitcoinProvider extends EventEmitter {
     /**
      * Send a Bitcoin transfer
      */
-    sendTransfer(params: SendTransferParams): Promise<string>;
+    sendTransfer(params: SendTransferParams): Promise<SendTransferResponse>;
     /**
      * Get balance for an address (defaults to current account)
      */
@@ -119,13 +133,13 @@ export declare class BitcoinProvider extends EventEmitter {
      */
     wallet_getNetwork(): Promise<{
         bitcoin: {
-            name: Network['type'];
+            name: Network["type"];
         };
     }>;
     /**
      * Change network to Mainnet or Testnet (Xverse Compatibility)
      */
-    wallet_changeNetwork(network: 'Mainnet' | 'Testnet'): Promise<void>;
+    wallet_changeNetwork(network: "Mainnet" | "Testnet"): Promise<void>;
     on: (event: string | symbol, handler: (...args: any[]) => void) => this;
     off: (event: string | symbol, handler: (...args: any[]) => void) => this;
     removeAllListeners: (event?: string | symbol) => this;
